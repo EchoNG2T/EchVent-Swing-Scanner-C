@@ -2,10 +2,16 @@ name: Daily scan
 
 on:
   schedule:
-    # 21:30 and 23:00 UTC, Monday to Friday = 4:30 PM / 6:00 PM New York in winter (5:30 / 7:00 PM in summer).
-    # The second run is a retry; it exits without changes if the session is already published.
-    - cron: "30 21 * * 1-5"
-    - cron: "0 23 * * 1-5"
+    # GitHub runs scheduled jobs on a best-effort basis and sometimes drops them (Dec 14 2026: none ran),
+    # so there are several slots, at odd minutes to avoid the busy top of the hour.
+    # Each later run exits without changes once the session is published.
+    # 21:17, 21:47, 22:37, 23:23 UTC Mon-Fri, then 00:41 and 02:13 UTC Tue-Sat (same US evening).
+    - cron: "17 21 * * 1-5"
+    - cron: "47 21 * * 1-5"
+    - cron: "37 22 * * 1-5"
+    - cron: "23 23 * * 1-5"
+    - cron: "41 0 * * 2-6"
+    - cron: "13 2 * * 2-6"
   workflow_dispatch:
     inputs:
       force:
