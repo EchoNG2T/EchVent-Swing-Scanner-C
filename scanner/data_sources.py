@@ -11,6 +11,9 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 import requests
 import yfinance as yf
+import tempfile
+
+yf.set_tz_cache_location(tempfile.mkdtemp(prefix="yfcache"))
 
 log = logging.getLogger("scanner")
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -67,7 +70,7 @@ def _frame_to_bars(df):
     return dates, bars
 
 
-def download_bars(tickers, period="2y", chunk=150):
+def download_bars(tickers, period="2y", chunk=150, retry=True):
     """Daily split-adjusted (not dividend-adjusted) OHLCV from Yahoo, as {ticker: (dates, bars)}."""
     out = {}
     tickers = list(dict.fromkeys(tickers))
@@ -92,6 +95,19 @@ def download_bars(tickers, period="2y", chunk=150):
             except KeyError:
                 pass
         time.sleep(1)
+    missing = [t for t in tickers if t not in out]
+    if missing and retry:
+        # yfinance's threaded downloads sometimes drop a symbol ("database is locked"); retry one by one
+        log.info("retrying %d symbols without threads", len(missing))
+        for t in missing:
+            try:
+                df = yf.download(t, period=period, interval="1d", auto_adjust=False, actions=False,
+                                 threads=False, progress=False, multi_level_index=False)
+                dates, bars = _frame_to_bars(df)
+                if dates:
+                    out[t] = (dates, bars)
+            except Exception as e:  # noqa: BLE001
+                log.warning("retry failed for %s: %s", t, e)
     log.info("downloaded bars for %d / %d symbols", len(out), len(tickers))
     return out
 

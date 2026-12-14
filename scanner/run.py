@@ -113,8 +113,8 @@ def main():
 
     # 1. benchmarks decide the session date
     bench = ds.download_bars(cfg["benchmarks"], period="2y")
-    if "SPY" not in bench:
-        log.error("no SPY data; aborting")
+    if any(b not in bench for b in cfg["benchmarks"]):
+        log.error("missing benchmark data; aborting")
         return 1
     spy_dates, spy_bars = bench["SPY"]
     as_of = spy_dates[-1]
