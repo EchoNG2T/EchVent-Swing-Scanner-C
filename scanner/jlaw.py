@@ -249,9 +249,10 @@ def analyse(s, dates, bars_full, spy_closes, market, rules):
         regime_against = all(m["d"] == -k for m in market)
         if regime_against and parts[1] < 14:
             reasons.append("Market trends the other way and this is not a relative-strength leader")
-        tr10 = sum(max(b[1] - b[2], abs(b[1] - p[3]), abs(b[2] - p[3])) for p, b in zip(bars_full[-11:-1], bars_full[-10:])) / 10
+        trs = sorted(max(b[1] - b[2], abs(b[1] - p[3]), abs(b[2] - p[3])) for p, b in zip(bars_full[-11:-1], bars_full[-10:]))
+        tr10 = (trs[4] + trs[5]) / 2  # median, so one gap day does not hide a stock that has stopped moving
         if tr10 / c * 100 < J.get("min_atr_pct", 1.0):
-            reasons.append("Price barely moves (10-day range under {}% of price, e.g. a pending takeover)".format(J.get("min_atr_pct", 1.0)))
+            reasons.append("Price barely moves (median 10-day range under {}% of price, e.g. a pending takeover)".format(J.get("min_atr_pct", 1.0)))
         if s.get("shock"):
             reasons.append("Daily move above 15% in the last five sessions")
         if s.get("earn"):
