@@ -237,7 +237,7 @@ def main():
                  "top": [s["t"] for s in plans[:3]] or [s["t"] for s in items[:3]], "regime": regime["label"]})
     days.sort(key=lambda d: d["date"], reverse=True)
     dump(os.path.join(out, "index.json"), {"latest": days[0]["date"], "days": days})
-    log.info("published %s: %d symbols, %d conditional plans, %d J Law plans", as_of, len(items), len(plans), len(jplans))
+    log.info("published %s: %d symbols, %d conditional plans, %d Multi-Edge plans", as_of, len(items), len(plans), len(jplans))
     return 0
 
 

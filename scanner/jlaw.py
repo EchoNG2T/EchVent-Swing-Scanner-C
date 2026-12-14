@@ -245,7 +245,7 @@ def analyse(s, dates, bars_full, spy_closes, market, rules):
                     "riskPct": round(risk_pct, 2)}
         score = sum(parts)
         if score < J.get("min_score", 65):
-            reasons.append("J Law score below {}".format(J.get("min_score", 65)))
+            reasons.append("Multi-Edge score below {}".format(J.get("min_score", 65)))
         regime_against = all(m["d"] == -k for m in market)
         if regime_against and parts[1] < 14:
             reasons.append("Market trends the other way and this is not a relative-strength leader")
