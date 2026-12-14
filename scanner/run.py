@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import analysis  # noqa: E402
+import jlaw  # noqa: E402
 import track  # noqa: E402
 
 log = logging.getLogger("scanner")
@@ -66,6 +67,13 @@ def trim_snapshot(snap, keep=HIST_BARS):
         s["lines"] = [[[i - cut, p] for i, p in ln] for ln in s["lines"]]
         s["sup"] = [dict(z, idx=z["idx"] - cut) for z in s["sup"]]
         s["res"] = [dict(z, idx=z["idx"] - cut) for z in s["res"]]
+        if s.get("jlaw"):
+            g = dict(s["jlaw"]["geo"])
+            if g.get("tl"):
+                g["tl"] = [[i - cut, p] for i, p in g["tl"]]
+            if g.get("base"):
+                g["base"] = [g["base"][0] - cut] + g["base"][1:]
+            s["jlaw"] = dict(s["jlaw"], geo=g)
         return s
     out["items"] = [trim(s) for s in snap["items"]]
     out["market"] = [trim(s) for s in snap["market"]]
@@ -77,13 +85,16 @@ def update_track(out_dir, snap, bars_by_t, cfg, ds):
     path = os.path.join(out_dir, "track.json")
     data = load_json(path, {"records": []})
     recs = data["records"]
-    have = {(r["date"], r["t"], r["side"]) for r in recs}
+    have = {(r["date"], r["t"], r["side"], r.get("mode", "EV")) for r in recs}
     for s in snap["items"]:
-        for k in ("L", "S"):
-            p = s["side"][k]["plan"]
-            if p and (snap["asOf"], s["t"], k) not in have:
-                recs.append({"date": snap["asOf"], "t": s["t"], "side": k, "score": s["side"][k]["score"],
-                             "pattern": s["nameP"], **{x: p[x] for x in ("entry", "stop", "tp1", "tp2", "rr1", "rr2")},
+        cands = [("EV", k, s["side"][k]["plan"], s["side"][k]["score"], s["nameP"]) for k in ("L", "S")]
+        if s.get("jlaw"):
+            j = s["jlaw"]
+            cands.append(("JL", j["side"], j["plan"], j["score"], j.get("setup")))
+        for mode, k, p, score, patt in cands:
+            if p and (snap["asOf"], s["t"], k, mode) not in have:
+                recs.append({"date": snap["asOf"], "t": s["t"], "side": k, "mode": mode, "score": score,
+                             "pattern": patt, **{x: p[x] for x in ("entry", "stop", "tp1", "tp2", "rr1", "rr2")},
                              "outcome": "Pending"})
     pending = [r for r in recs if r.get("outcome") not in track.FINAL]
     need = sorted({r["t"] for r in pending if r["t"] not in bars_by_t})
@@ -94,7 +105,9 @@ def update_track(out_dir, snap, bars_by_t, cfg, ds):
             dates, bars = bars_by_t[r["t"]]
             r.update(track.evaluate(r, dates, bars, cfg["track"]["max_hold_sessions"]))
     recs.sort(key=lambda r: (r["date"], r["t"]), reverse=True)
-    data = {"updated": snap["asOf"], "summary": track.summary(recs), "records": recs}
+    data = {"updated": snap["asOf"], "summary": track.summary(recs),
+            "byMode": {m: track.summary([r for r in recs if r.get("mode", "EV") == m]) for m in ("EV", "JL")},
+            "records": recs}
     dump(path, data)
     return data["summary"]
 
@@ -195,7 +208,9 @@ def main():
     for t in passed:
         dates, bars = bars_by_t[t]
         try:
-            items.append(analysis.analyse(t, dates, bars, spy_closes, market, rules, meta[t]))
+            it = analysis.analyse(t, dates, bars, spy_closes, market, rules, meta[t])
+            it["jlaw"] = jlaw.analyse(it, dates, bars, spy_closes, market, rules)
+            items.append(it)
         except Exception as e:  # noqa: BLE001
             log.warning("analysis failed for %s: %s", t, e)
     items.sort(key=lambda s: (-(s["side"][s["pick"]]["plan"] is not None), -s["pickscore"], s["t"]))
@@ -217,11 +232,12 @@ def main():
     idx = load_json(os.path.join(out, "index.json"), {"days": []})
     days = [d for d in idx["days"] if d["date"] != as_of]
     plans = [s for s in items if s["side"][s["pick"]]["plan"]]
-    days.append({"date": as_of, "n": len(items), "plans": len(plans),
+    jplans = [s for s in items if s["jlaw"]["plan"]]
+    days.append({"date": as_of, "n": len(items), "plans": len(plans), "jplans": len(jplans),
                  "top": [s["t"] for s in plans[:3]] or [s["t"] for s in items[:3]], "regime": regime["label"]})
     days.sort(key=lambda d: d["date"], reverse=True)
     dump(os.path.join(out, "index.json"), {"latest": days[0]["date"], "days": days})
-    log.info("published %s: %d symbols, %d conditional plans", as_of, len(items), len(plans))
+    log.info("published %s: %d symbols, %d conditional plans, %d J Law plans", as_of, len(items), len(plans), len(jplans))
     return 0
 
 
