@@ -1,0 +1,229 @@
+"""Nightly scan: screen -> download -> verify -> analyse -> publish JSON for the site.
+
+Usage: python scanner/run.py [--force] [--out site/data]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import analysis  # noqa: E402
+import track  # noqa: E402
+
+log = logging.getLogger("scanner")
+HERE = os.path.dirname(os.path.abspath(__file__))
+HIST_BARS = 130   # sessions kept in archived daily snapshots (latest.json keeps 252)
+HIST_WEEKS = 26
+
+
+def sessions_after(d, count):
+    """The next `count` NYSE sessions after date d (ISO string)."""
+    start = date.fromisoformat(d) + timedelta(days=1)
+    try:
+        import pandas_market_calendars as mcal
+        sched = mcal.get_calendar("NYSE").schedule(start_date=start, end_date=start + timedelta(days=count * 2 + 10))
+        return [x.strftime("%Y-%m-%d") for x in sched.index[:count]]
+    except Exception:  # noqa: BLE001
+        out, x = [], start
+        while len(out) < count:
+            if x.weekday() < 5:
+                out.append(x.isoformat())
+            x += timedelta(days=1)
+        return out
+
+
+def load_json(path, default):
+    try:
+        with open(path) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return default
+
+
+def dump(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump(obj, fh, separators=(",", ":"))
+
+
+def trim_snapshot(snap, keep=HIST_BARS):
+    """Smaller copy for the archive: last `keep` sessions, indices shifted to match."""
+    n = len(snap["dates"])
+    cut = max(0, n - keep)
+    out = dict(snap, dates=snap["dates"][cut:])
+
+    def trim(s):
+        s = dict(s, bars=s["bars"][cut:], weekly=s["weekly"][-HIST_WEEKS:])
+        s["trend"] = [[i - cut, p] for i, p in s["trend"]]
+        s["lines"] = [[[i - cut, p] for i, p in ln] for ln in s["lines"]]
+        s["sup"] = [dict(z, idx=z["idx"] - cut) for z in s["sup"]]
+        s["res"] = [dict(z, idx=z["idx"] - cut) for z in s["res"]]
+        return s
+    out["items"] = [trim(s) for s in snap["items"]]
+    out["market"] = [trim(s) for s in snap["market"]]
+    out["archived"] = True
+    return out
+
+
+def update_track(out_dir, snap, bars_by_t, cfg, ds):
+    path = os.path.join(out_dir, "track.json")
+    data = load_json(path, {"records": []})
+    recs = data["records"]
+    have = {(r["date"], r["t"], r["side"]) for r in recs}
+    for s in snap["items"]:
+        for k in ("L", "S"):
+            p = s["side"][k]["plan"]
+            if p and (snap["asOf"], s["t"], k) not in have:
+                recs.append({"date": snap["asOf"], "t": s["t"], "side": k, "score": s["side"][k]["score"],
+                             "pattern": s["nameP"], **{x: p[x] for x in ("entry", "stop", "tp1", "tp2", "rr1", "rr2")},
+                             "outcome": "Pending"})
+    pending = [r for r in recs if r.get("outcome") not in track.FINAL]
+    need = sorted({r["t"] for r in pending if r["t"] not in bars_by_t})
+    if need:
+        bars_by_t.update(ds.download_bars(need, period="6mo"))
+    for r in pending:
+        if r["t"] in bars_by_t:
+            dates, bars = bars_by_t[r["t"]]
+            r.update(track.evaluate(r, dates, bars, cfg["track"]["max_hold_sessions"]))
+    recs.sort(key=lambda r: (r["date"], r["t"]), reverse=True)
+    data = {"updated": snap["asOf"], "summary": track.summary(recs), "records": recs}
+    dump(path, data)
+    return data["summary"]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=os.path.join(HERE, "..", "site", "data"))
+    ap.add_argument("--force", action="store_true", help="rebuild even if this session is already published")
+    ap.add_argument("--limit", type=int, default=0, help="debug: only analyse the first N screened symbols")
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    import data_sources as ds
+
+    cfg = load_json(os.path.join(HERE, "config.json"), {})
+    f, rules, out = cfg["filter"], cfg["rules"], os.path.abspath(args.out)
+
+    # 1. benchmarks decide the session date
+    bench = ds.download_bars(cfg["benchmarks"], period="2y")
+    if "SPY" not in bench:
+        log.error("no SPY data; aborting")
+        return 1
+    spy_dates, spy_bars = bench["SPY"]
+    as_of = spy_dates[-1]
+    ny_now = datetime.now(ZoneInfo("America/New_York"))
+    if as_of == ny_now.date().isoformat() and ny_now.hour < 16 and not args.force:
+        log.info("market still open for %s; latest completed session is the prior one", as_of)
+        spy_dates, spy_bars = spy_dates[:-1], spy_bars[:-1]
+        as_of = spy_dates[-1]
+    if os.path.exists(os.path.join(out, "days", as_of + ".json")) and not args.force:
+        log.info("%s already published; nothing to do", as_of)
+        return 0
+    spy_closes = [b[3] for b in spy_bars]
+    cut_to = lambda dates, bars: (dates[:dates.index(as_of) + 1], bars[:dates.index(as_of) + 1]) \
+        if as_of in dates else (None, None)  # noqa: E731
+
+    # 2. universe
+    uni_path = os.path.join(out, "universe.json")
+    try:
+        universe = ds.screen_universe(f)
+        dump(uni_path, {"asOf": as_of, "symbols": universe})
+    except Exception as e:  # noqa: BLE001
+        log.warning("screener failed (%s); using cached universe", e)
+        universe = load_json(uni_path, {"symbols": []})["symbols"]
+    if args.limit:
+        universe = universe[:args.limit]
+    meta = {u["t"]: u for u in universe}
+
+    # 3. bars + TradingView-style filter
+    bars_by_t = ds.download_bars([u["t"] for u in universe], period="2y")
+    passed = []
+    for t, (dates, bars) in bars_by_t.items():
+        dates, bars = cut_to(dates, bars)
+        if not dates or len(bars) < analysis.WINDOW + 10 or dates[-1] != as_of:
+            continue
+        bars_by_t[t] = (dates, bars)
+        ok, bt, turnover = analysis.passes_filter(bars, spy_closes, meta[t].get("mcap"), f)
+        if ok:
+            meta[t]["beta"] = round(bt, 2)
+            meta[t]["turnover"] = turnover
+            passed.append(t)
+    log.info("%d symbols pass the %s filter", len(passed), cfg["screen_name"])
+
+    # 4. profile, earnings and cross-checks for the finalists
+    window = sessions_after(as_of, rules["earnings_window_sessions"])
+    next_session = window[0]
+    earn_lo, earn_hi = as_of, window[-1]
+
+    def enrich(t):
+        m = meta[t]
+        pr = ds.profile(t)
+        for k in ("sector", "name"):
+            if pr.get(k):
+                m[k] = pr[k]
+        hits = [d[:10] for d in pr.get("earnings", []) if earn_lo <= d[:10] <= earn_hi]
+        m["earnDate"] = hits[0] if hits else None
+        m["nextEarnings"] = (pr.get("earnings") or [None])[0]
+        dates, bars = bars_by_t[t]
+        m["check"] = ds.verify(t, dates, bars, cfg["verify"]["sessions_compared"], cfg["verify"]["max_close_diff_pct"])
+        m["sources"] = ds.source_links(t, m.get("ex", ""))
+        return t
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(enrich, passed))
+
+    # 5. market regime
+    market = []
+    for b in cfg["benchmarks"]:
+        dates, bars = cut_to(*bench[b])
+        bm = {"name": b, "ex": "NYSE Arca" if b == "SPY" else "NASDAQ", "sources": ds.source_links(b, "")}
+        bm["check"] = ds.verify(b, dates, bars, cfg["verify"]["sessions_compared"], cfg["verify"]["max_close_diff_pct"])
+        market.append(analysis.analyse(b, dates, bars, spy_closes, None, rules, bm))
+    regime = {"spy": market[0]["d"], "qqq": market[1]["d"] if len(market) > 1 else 0}
+    regime["label"] = ("Risk-on" if regime["spy"] == regime["qqq"] == 1 else
+                       "Risk-off" if regime["spy"] == regime["qqq"] == -1 else "Mixed")
+
+    # 6. analyse
+    items = []
+    for t in passed:
+        dates, bars = bars_by_t[t]
+        try:
+            items.append(analysis.analyse(t, dates, bars, spy_closes, market, rules, meta[t]))
+        except Exception as e:  # noqa: BLE001
+            log.warning("analysis failed for %s: %s", t, e)
+    items.sort(key=lambda s: (-(s["side"][s["pick"]]["plan"] is not None), -s["pickscore"], s["t"]))
+
+    checks = [s["check"]["status"] for s in items]
+    snap = {
+        "version": cfg["version"], "asOf": as_of, "next": next_session,
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "screen": {"name": cfg["screen_name"], "screened": len(universe), "passed": len(items), "filter": f},
+        "rules": rules, "regime": regime,
+        "checks": {k: checks.count(k) for k in ("ok", "mismatch", "unverified")},
+        "dates": spy_dates[-analysis.WINDOW:], "market": market, "items": items,
+    }
+
+    # 7. track record, then publish
+    snap["track"] = update_track(out, snap, bars_by_t, cfg, ds)
+    dump(os.path.join(out, "latest.json"), snap)
+    dump(os.path.join(out, "days", as_of + ".json"), trim_snapshot(snap))
+    idx = load_json(os.path.join(out, "index.json"), {"days": []})
+    days = [d for d in idx["days"] if d["date"] != as_of]
+    plans = [s for s in items if s["side"][s["pick"]]["plan"]]
+    days.append({"date": as_of, "n": len(items), "plans": len(plans),
+                 "top": [s["t"] for s in plans[:3]] or [s["t"] for s in items[:3]], "regime": regime["label"]})
+    days.sort(key=lambda d: d["date"], reverse=True)
+    dump(os.path.join(out, "index.json"), {"latest": days[0]["date"], "days": days})
+    log.info("published %s: %d symbols, %d conditional plans", as_of, len(items), len(plans))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,40 @@
+{
+  "version": "1.1.0",
+  "screen_name": "Main Stage",
+  "filter": {
+    "_comment": "Mirror of the TradingView 'Main Stage' screen. Edit these numbers to change the universe.",
+    "markets": ["NMS", "NYQ", "ASE", "NGM", "NCM"],
+    "price_above_sma200": true,
+    "min_market_cap": 2000000000,
+    "min_beta_1y": 1.0,
+    "min_turnover_1m": 900000000,
+    "turnover_sessions": 21,
+    "prefilter_min_price": 3,
+    "prefilter_min_avg_volume": 100000
+  },
+  "benchmarks": ["SPY", "QQQ"],
+  "verify": {
+    "max_close_diff_pct": 0.5,
+    "sessions_compared": 20
+  },
+  "rules": {
+    "min_score": 70,
+    "watch_score": 65,
+    "max_ext_atr": 2.4,
+    "min_turnover_musd": 15,
+    "min_rvol": 0.75,
+    "risk_atr_min": 0.45,
+    "risk_atr_max": 1.85,
+    "tp1_barrier_max_r": 2.5,
+    "tp1_default_r": 2,
+    "tp2_default_r": 3,
+    "tp2_cap_r": 3.5,
+    "min_rr1": 1.5,
+    "min_rr2": 2.5,
+    "earnings_window_sessions": 5,
+    "block_against_regime": false
+  },
+  "track": {
+    "max_hold_sessions": 20
+  }
+}

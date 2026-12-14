@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EchVent · Swing trade scanner</title>
+<meta name="description" content="Daily end-of-day US swing-trade scanner: support and resistance, trends, patterns and conditional long/short plans.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='1' y='1' width='34' height='34' rx='9' fill='%23123e39'/%3E%3Cpath d='M8 25h18M8 19l5-5 5 4 9-10M21 8h6v6' stroke='%2357e5ba' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div class="wrap"><div class="row"><svg class="mark" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="9" fill="#123e39"/><path d="M8 25h18M8 19l5-5 5 4 9-10M21 8h6v6" stroke="#57e5ba" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">EchVent</span><span class="version" id="ver">v1</span><span class="divider hidephone"></span><span class="muted hidephone">Stock analysis</span></div>
+<div class="row"><button class="button" id="trackBtn" hidden>Track record</button><button class="button" id="how" hidden>Method<span class="hidephone">&nbsp;&amp; sources</span></button><button class="button pri" id="save" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Export CSV</button></div></div></header>
+<main class="wrap">
+<div class="spread hero"><div><h1>Swing trade scanner</h1><p class="muted"><span id="sub">Loading the latest scan…</span> <select id="day" class="datepick" aria-label="Scan date" hidden></select></p></div><div class="indexes" id="indexes"></div></div>
+<section id="fallback" class="panel status">Loading scan data…</section>
+<div class="grid" id="live" hidden>
+<aside class="panel left" id="watch">
+<div class="filters"><div class="spread"><h2>Rankings <small id="count"></small></h2><button class="smallbtn" id="allRows">Full table ↗</button></div>
+<div class="seg" id="side"><button data-side="A" class="on">Best side</button><button data-side="L">Long</button><button data-side="S">Short</button></div>
+<label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><input type="search" id="query" placeholder="Symbol, company or pattern" aria-label="Find by symbol, company or pattern"></label>
+<div class="frow"><select id="status" aria-label="Filter by status"><option value="">All statuses</option><option value="plan">Conditional</option><option value="wait">Watch</option><option value="pass">Pass</option><option value="risk">Event risk</option></select>
+<select id="sort" aria-label="Ranking order"><option value="score">Best setup</option><option value="raw">Score ↓</option><option value="rs">Strength ↓</option><option value="rv">Rel. volume ↓</option><option value="chg">Day gain ↓</option><option value="drop">Day loss ↓</option><option value="t">Symbol A–Z</option></select></div></div>
+<div class="head"><span>#</span><span>Symbol</span><span>20D</span><span class="ar">Close</span><span class="ar">Pts</span></div>
+<div class="list" id="list"></div><div class="leftfoot spread"><span id="tally"></span><span><span class="key">↑</span> <span class="key">↓</span> Browse</span></div>
+</aside>
+<section class="right" id="detail" aria-label="Selected stock"></section>
+</div>
+<footer class="foot" id="foot"></footer>
+</main>
+<dialog id="matrix"><div class="modalhead spread"><h2 id="tableTitle">Rankings</h2><button class="button" data-close>Close ×</button></div><div class="tablewrap" id="table"></div></dialog>
+<dialog id="trackDlg"><div class="modalhead spread"><h2>Track record</h2><button class="button" data-close>Close ×</button></div><article class="padded copy" id="trackBody">Loading…</article></dialog>
+<dialog id="method"><div class="modalhead spread"><h2>Method &amp; data checks</h2><button class="button" data-close>Close ×</button></div><article class="padded copy" id="methodBody"></article></dialog>
+<script src="app.js"></script>
+</body>
+</html>
