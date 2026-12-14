@@ -10,7 +10,7 @@ Every weekday after the close, a GitHub Actions job:
    (price above SMA 200, market cap > $2B, 1-year beta > 1, 1-month price × volume > $900M).
    TradingView has no screener API, so the rules live in [`scanner/config.json`](scanner/config.json). Edit them there.
 2. **Downloads** two years of daily candles from Yahoo Finance and **cross-checks** the last 20 closes against
-   Stooq (Nasdaq as fallback). Any close more than 0.5% apart flags the symbol and blocks a plan.
+   Nasdaq's published history (Stooq as fallback; Stooq blocks most cloud runners). Any close more than 0.5% apart flags the symbol and blocks a plan.
 3. **Analyses** each stock: pivot-based support/resistance zones, daily and weekly trend, 50-day trend line,
    patterns (breakouts, double tops/bottoms, wedges, pullbacks, channels, ranges) and a 100-point long and short score.
 4. **Builds conditional plans** with entry trigger, stop loss, TP1 and TP2, then sanity-checks that the levels are in order.

@@ -100,7 +100,7 @@ def download_bars(tickers, period="2y", chunk=150):
 def _stooq(t, start, end):
     sym = t.lower().replace(".", "-") + ".us"
     url = "https://stooq.com/q/d/l/?s={}&i=d&d1={}&d2={}".format(sym, start.strftime("%Y%m%d"), end.strftime("%Y%m%d"))
-    r = requests.get(url, headers=UA, timeout=15)
+    r = requests.get(url, headers=UA, timeout=10)
     if r.status_code != 200 or not r.text.startswith("Date"):
         return None
     rows = {}
@@ -115,7 +115,7 @@ def _stooq(t, start, end):
 def _nasdaq(t, start, end):
     url = ("https://api.nasdaq.com/api/quote/{}/historical?assetclass=stocks&fromdate={}&todate={}&limit=60"
            .format(t.replace("-", "."), start.isoformat(), end.isoformat()))
-    r = requests.get(url, headers=UA, timeout=15)
+    r = requests.get(url, headers=UA, timeout=10)
     if r.status_code != 200:
         return None
     rows = (((r.json() or {}).get("data") or {}).get("tradesTable") or {}).get("rows") or []
@@ -130,10 +130,10 @@ def _nasdaq(t, start, end):
 
 
 def verify(t, dates, bars, n, max_diff_pct):
-    """Compare the last n Yahoo closes with Stooq, falling back to Nasdaq."""
+    """Compare the last n Yahoo closes with Nasdaq, falling back to Stooq (Stooq often blocks cloud runners)."""
     start = date.fromisoformat(dates[-n]) - timedelta(days=3)
     end = date.fromisoformat(dates[-1]) + timedelta(days=1)
-    for name, fn in (("Stooq", _stooq), ("Nasdaq", _nasdaq)):
+    for name, fn in (("Nasdaq", _nasdaq), ("Stooq", _stooq)):
         try:
             other = fn(t, start, end)
         except Exception as e:  # noqa: BLE001

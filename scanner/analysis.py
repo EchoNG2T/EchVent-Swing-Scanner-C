@@ -87,6 +87,25 @@ def trend_state(closes, fast, slow, lookback):
     return 0
 
 
+def weekly_beta(dates, closes, bench_dates, bench_closes, weeks=52):
+    """Beta from weekly (last session of each week) returns over `weeks` weeks, like TradingView's Beta 1Y."""
+    def wk(ds, cs):
+        out = {}
+        for d, c in zip(ds, cs):
+            out[date.fromisoformat(d).isocalendar()[:2]] = c
+        return out
+    a, b = wk(dates, closes), wk(bench_dates, bench_closes)
+    keys = sorted(set(a) & set(b))[-(weeks + 1):]
+    if len(keys) < 30:
+        return None
+    ra = [a[keys[i]] / a[keys[i - 1]] - 1 for i in range(1, len(keys))]
+    rb = [b[keys[i]] / b[keys[i - 1]] - 1 for i in range(1, len(keys))]
+    m = len(ra)
+    ma, mb = sum(ra) / m, sum(rb) / m
+    var = sum((y - mb) ** 2 for y in rb)
+    return sum((x - ma) * (y - mb) for x, y in zip(ra, rb)) / var if var else None
+
+
 def beta(closes, bench_closes, n=252):
     a = closes[-(n + 1):]
     b = bench_closes[-(n + 1):]
@@ -491,13 +510,13 @@ def analyse(t, dates, bars_full, spy_closes_full, market, rules, meta=None):
     return s
 
 
-def passes_filter(bars_full, spy_closes_full, mcap, f):
+def passes_filter(dates, bars_full, spy_dates, spy_closes_full, mcap, f):
     """Replicates the TradingView 'Main Stage' screen. Returns (ok, beta, turnover)."""
     closes = [b[3] for b in bars_full]
     if len(closes) < 200:
         return False, None, None
     s200 = sma(closes, 200)
-    bt = beta(closes, spy_closes_full, 252)
+    bt = weekly_beta(dates, closes, spy_dates, spy_closes_full, 52)
     turnover = sum(b[3] * b[4] for b in bars_full[-f["turnover_sessions"]:])
     ok = (closes[-1] > s200 if f.get("price_above_sma200") else True) \
         and (mcap or 0) > f["min_market_cap"] \

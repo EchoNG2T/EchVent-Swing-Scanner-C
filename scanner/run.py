@@ -20,7 +20,7 @@ import track  # noqa: E402
 
 log = logging.getLogger("scanner")
 HERE = os.path.dirname(os.path.abspath(__file__))
-HIST_BARS = 130   # sessions kept in archived daily snapshots (latest.json keeps 252)
+HIST_BARS = 90   # sessions kept in archived daily snapshots (latest.json keeps 252)
 HIST_WEEKS = 26
 
 
@@ -119,7 +119,7 @@ def main():
     spy_dates, spy_bars = bench["SPY"]
     as_of = spy_dates[-1]
     ny_now = datetime.now(ZoneInfo("America/New_York"))
-    if as_of == ny_now.date().isoformat() and ny_now.hour < 16 and not args.force:
+    if as_of == ny_now.date().isoformat() and (ny_now.hour, ny_now.minute) < (16, 10):
         log.info("market still open for %s; latest completed session is the prior one", as_of)
         spy_dates, spy_bars = spy_dates[:-1], spy_bars[:-1]
         as_of = spy_dates[-1]
@@ -150,7 +150,7 @@ def main():
         if not dates or len(bars) < analysis.WINDOW + 10 or dates[-1] != as_of:
             continue
         bars_by_t[t] = (dates, bars)
-        ok, bt, turnover = analysis.passes_filter(bars, spy_closes, meta[t].get("mcap"), f)
+        ok, bt, turnover = analysis.passes_filter(dates, bars, spy_dates, spy_closes, meta[t].get("mcap"), f)
         if ok:
             meta[t]["beta"] = round(bt, 2)
             meta[t]["turnover"] = turnover
