@@ -12,10 +12,17 @@ on:
     - cron: "23 23 * * 1-5"
     - cron: "41 0 * * 2-6"
     - cron: "13 2 * * 2-6"
+    # Morning re-check of the price cross-check (Nasdaq adds the newest session to its history overnight).
+    - cron: "17 12 * * 2-6"
+    - cron: "47 14 * * 2-6"
   workflow_dispatch:
     inputs:
       force:
         description: "Rebuild even if today's session is already published"
+        type: boolean
+        default: false
+      recheck:
+        description: "Only re-run the price cross-check of the latest published session"
         type: boolean
         default: false
   push:
@@ -44,14 +51,22 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Run scanner
-        run: python scanner/run.py ${{ inputs.force && '--force' || '' }}
+        env:
+          RECHECK: ${{ inputs.recheck || github.event.schedule == '17 12 * * 2-6' || github.event.schedule == '47 14 * * 2-6' }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$RECHECK" = "true" ]; then python scanner/run.py --recheck
+          elif [ "$FORCE" = "true" ]; then python scanner/run.py --force
+          else python scanner/run.py; fi
       - name: Commit results
+        env:
+          RECHECK: ${{ inputs.recheck || github.event.schedule == '17 12 * * 2-6' || github.event.schedule == '47 14 * * 2-6' }}
         run: |
           git config user.name "echvent-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/data
           if git diff --cached --quiet; then echo "No new data"; exit 0; fi
-          git commit -m "Scan $(jq -r .asOf site/data/latest.json)"
+          git commit -m "$( [ "$RECHECK" = "true" ] && echo Re-check || echo Scan ) $(jq -r .asOf site/data/latest.json)"
           git push
 
   deploy:

@@ -55,6 +55,49 @@ def dump(path, obj):
         json.dump(obj, fh, separators=(",", ":"))
 
 
+CHECK_KEYS = ("ok", "partial", "mismatch", "unverified")
+
+
+def recheck(out, cfg, ds):
+    """Morning pass: re-run the price cross-check for the latest published session, now that
+    Nasdaq's history includes it. Only the check fields change; scores and plans are untouched."""
+    path = os.path.join(out, "latest.json")
+    snap = load_json(path, None)
+    if not snap:
+        log.info("nothing published yet")
+        return 0
+    n, lim = cfg["verify"]["sessions_compared"], cfg["verify"]["max_close_diff_pct"]
+    dates = snap["dates"]
+    todo = [s for s in snap["market"] + snap["items"] if (s.get("check") or {}).get("status") != "ok"]
+    log.info("re-checking %d of %d symbols for %s", len(todo), len(snap["items"]) + len(snap["market"]), snap["asOf"])
+
+    def one(s):
+        bars = s["bars"]
+        d = dates[-len(bars):]
+        new = ds.verify(s["t"], d, bars, n, lim)
+        if new["status"] != "unverified" or (s.get("check") or {}).get("status") == "unverified":
+            new["rechecked"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            s["check"] = new
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(one, todo))
+    checks = [s["check"]["status"] for s in snap["items"]]
+    snap["checks"] = {k: checks.count(k) for k in CHECK_KEYS}
+    snap["rechecked"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    log.info("checks now %s", snap["checks"])
+    dump(path, snap)
+    day_path = os.path.join(out, "days", snap["asOf"] + ".json")
+    day = load_json(day_path, None)
+    if day:
+        by_t = {s["t"]: s["check"] for s in snap["market"] + snap["items"]}
+        for s in day["market"] + day["items"]:
+            if s["t"] in by_t:
+                s["check"] = by_t[s["t"]]
+        day["checks"], day["rechecked"] = snap["checks"], snap["rechecked"]
+        dump(day_path, day)
+    return 0
+
+
 def trim_snapshot(snap, keep=HIST_BARS):
     """Smaller copy for the archive: last `keep` sessions, indices shifted to match."""
     n = len(snap["dates"])
@@ -116,6 +159,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "..", "site", "data"))
     ap.add_argument("--force", action="store_true", help="rebuild even if this session is already published")
+    ap.add_argument("--recheck", action="store_true", help="only re-run price cross-checks of the latest session")
     ap.add_argument("--limit", type=int, default=0, help="debug: only analyse the first N screened symbols")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -123,6 +167,8 @@ def main():
 
     cfg = load_json(os.path.join(HERE, "config.json"), {})
     f, rules, out = cfg["filter"], cfg["rules"], os.path.abspath(args.out)
+    if args.recheck:
+        return recheck(out, cfg, ds)
 
     # 1. benchmarks decide the session date
     bench = ds.download_bars(cfg["benchmarks"], period="2y")
@@ -221,7 +267,7 @@ def main():
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "screen": {"name": cfg["screen_name"], "screened": len(universe), "passed": len(items), "filter": f},
         "rules": rules, "regime": regime,
-        "checks": {k: checks.count(k) for k in ("ok", "mismatch", "unverified")},
+        "checks": {k: checks.count(k) for k in CHECK_KEYS},
         "dates": spy_dates[-analysis.WINDOW:], "market": market, "items": items,
     }
 

@@ -133,10 +133,17 @@ def _stooq(t, start, end):
     return rows or None
 
 
-def _nasdaq(t, start, end):
+def _nasdaq(t, start, end, tries=2):
     url = ("https://api.nasdaq.com/api/quote/{}/historical?assetclass=stocks&fromdate={}&todate={}&limit=60"
            .format(t.replace("-", "."), start.isoformat(), end.isoformat()))
-    r = requests.get(url, headers=UA, timeout=10)
+    for i in range(tries):
+        try:
+            r = requests.get(url, headers=UA, timeout=15)
+            break
+        except requests.RequestException:
+            if i + 1 == tries:
+                raise
+            time.sleep(3)
     if r.status_code != 200:
         return None
     rows = (((r.json() or {}).get("data") or {}).get("tradesTable") or {}).get("rows") or []
@@ -166,12 +173,18 @@ def verify(t, dates, bars, n, max_diff_pct):
         for d, b in zip(dates[-n:], bars[-n:]):
             if d in other and other[d] > 0:
                 diffs.append((abs(b[3] / other[d] - 1) * 100, d))
-        if len(diffs) < max(3, n // 2) or dates[-1] not in other:
+        if len(diffs) < max(3, n // 2):
             continue
         worst = max(diffs)
-        return {"status": "ok" if worst[0] <= max_diff_pct else "mismatch", "source": name,
-                "compared": len(diffs), "maxDiff": round(worst[0], 3), "worstDate": worst[1],
-                "otherClose": round(other[dates[-1]], 2)}
+        res = {"status": "ok" if worst[0] <= max_diff_pct else "mismatch", "source": name,
+               "compared": len(diffs), "maxDiff": round(worst[0], 3), "worstDate": worst[1]}
+        if dates[-1] in other:
+            res["otherClose"] = round(other[dates[-1]], 2)
+        elif res["status"] == "ok":
+            # the source has not published the newest session yet (Nasdaq adds it overnight);
+            # older closes match, the newest one is re-checked by the morning run
+            res["status"] = "partial"
+        return res
     return {"status": "unverified", "source": None, "compared": 0}
 
 
