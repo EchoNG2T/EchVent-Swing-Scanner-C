@@ -19,3 +19,4 @@
 .tiles b{display:block;font-size:20px;margin-top:3px}
 .warn{background:#362c21;color:var(--gold);border-radius:6px;padding:8px 10px;font-size:12px;margin-top:10px}
 @media(max-width:570px){.sizing{grid-template-columns:1fr 1fr}.sizing .out{grid-column:1/-1}}
+#trackDlg{max-width:96vw;width:1240px}#trackDlg th,#trackDlg td{padding:10px 9px}
