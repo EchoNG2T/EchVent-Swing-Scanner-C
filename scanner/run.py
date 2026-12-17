@@ -132,8 +132,8 @@ def main():
     spy_dates, spy_bars = bench["SPY"]
     as_of = spy_dates[-1]
     ny_now = datetime.now(ZoneInfo("America/New_York"))
-    if as_of == ny_now.date().isoformat() and (ny_now.hour, ny_now.minute) < (16, 10):
-        log.info("market still open for %s; latest completed session is the prior one", as_of)
+    if as_of == ny_now.date().isoformat() and (ny_now.hour, ny_now.minute) < (17, 0):  # wait 1h after the close so Yahoo's daily bar is final
+        log.info("less than 1h after the close for %s; latest completed session is the prior one", as_of)
         spy_dates, spy_bars = spy_dates[:-1], spy_bars[:-1]
         as_of = spy_dates[-1]
     if os.path.exists(os.path.join(out, "days", as_of + ".json")) and not args.force:

@@ -5,9 +5,9 @@ on:
     # GitHub runs scheduled jobs on a best-effort basis and sometimes drops them (Dec 14 2026: none ran),
     # so there are several slots, at odd minutes to avoid the busy top of the hour.
     # Each later run exits without changes once the session is published.
-    # 21:17, 21:47, 22:37, 23:23 UTC Mon-Fri, then 00:41 and 02:13 UTC Tue-Sat (same US evening).
-    - cron: "17 21 * * 1-5"
-    - cron: "47 21 * * 1-5"
+    # The scanner waits until 1 hour after the close (5:00 PM New York) so Yahoo's daily bar is final.
+    # 22:07, 22:37, 23:23 UTC Mon-Fri, then 00:41 and 02:13 UTC Tue-Sat (same US evening).
+    - cron: "7 22 * * 1-5"
     - cron: "37 22 * * 1-5"
     - cron: "23 23 * * 1-5"
     - cron: "41 0 * * 2-6"
