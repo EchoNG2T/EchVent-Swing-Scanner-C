@@ -9,7 +9,7 @@ const wkday=d=>['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Sat
 const links={yf:'Yahoo Finance',st:'Stooq',sa:'Stock Analysis',ce:'ChartExchange'};
 const outlink=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
 const sources=s=>Object.entries(s.sources||{}).map(([k,u])=>outlink(u,links[k]||k)).join('');
-const state={side:'A',ticker:'',interval:63,flags:{zones:true,trend:true,pattern:true,ema:false,plan:true},results:[]};
+const state={side:'J',ticker:'',interval:63,flags:{zones:true,trend:true,pattern:true,ema:false,plan:true},results:[]};
 const JL=()=>state.side==='J',side=s=>state.side==='A'?s.pick:JL()?s.jlaw.side:state.side,model=s=>JL()?s.jlaw:s.side[side(s)];
 const status=s=>s.earn||s.shock||s.check?.status==='mismatch'?'risk':model(s).plan?'plan':model(s).score>=(JL()?60:(db.rules?.watch_score??65))?'wait':'pass';
 const statuses={plan:'Conditional',risk:'Event risk',wait:'Watch',pass:'Pass'},ss={plan:0,wait:1,pass:2,risk:3};
@@ -29,7 +29,7 @@ async function boot(){
  try{await loadDay(want&&want!==index.latest?want:null)}
  catch(e){$('fallback').innerHTML='<h2>No scan published yet</h2><p>The first scan appears here after the next weekday market close. '+esc(e.message)+'</p>';console.error(e);return}
  if(index.days.length){
-  $('day').innerHTML=index.days.map(d=>'<option value="'+d.date+'">'+day(d.date)+(d.date===index.latest?' · latest':'')+' · '+d.plans+' plan'+(d.plans===1?'':'s')+(d.jplans!=null?' · '+d.jplans+' Multi-Edge':'')+'</option>').join('');
+  $('day').innerHTML=index.days.map(d=>'<option value="'+d.date+'">'+day(d.date)+(d.date===index.latest?' · latest':'')+(d.jplans!=null?' · '+d.jplans+' Multi-Edge plan'+(d.jplans===1?'':'s'):' · '+d.plans+' plan'+(d.plans===1?'':'s'))+'</option>').join('');
   $('day').value=db.asOf;$('day').hidden=false;
   $('day').onchange=async()=>{const d=$('day').value;history.replaceState(null,'',d===index.latest?location.pathname:'?date='+d);await loadDay(d===index.latest?null:d);render(true)}
  }
@@ -48,7 +48,7 @@ async function loadDay(d){
 function wire(){
  $('live').hidden=false;$('fallback').hidden=true;$('how').hidden=$('save').hidden=$('trackBtn').hidden=false;
  const setSide=v=>{state.side=v;$('side').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.side===v);b.setAttribute('aria-pressed',b.dataset.side===v)})};
- const qm=new URLSearchParams(location.search).get('mode');const qmm=qm==='M'?'J':qm;if(['A','L','S','J'].includes(qmm))setSide(qmm);
+ setSide('J');
  $('side').onclick=e=>{if(!e.target.dataset.side)return;state.side=e.target.dataset.side;$('side').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.side===state.side);b.setAttribute('aria-pressed',b.dataset.side===state.side)});refresh(true)};
  $('query').oninput=()=>refresh(true);$('status').onchange=$('sort').onchange=()=>refresh(true);
  $('how').onclick=()=>$('method').showModal();$('allRows').onclick=matrix;$('save').onclick=saveCsv;$('trackBtn').onclick=showTrack;
@@ -59,7 +59,7 @@ function wire(){
  let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(draw,110)});
 }
 function render(reset){
- const hasJ=items.length&&items[0].jlaw;$('side').querySelector('[data-side=J]').hidden=!hasJ;if(!hasJ&&JL()){state.side='A';$('side').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.side==='A'))}
+ const hasJ=items.length&&items[0].jlaw;if(!hasJ&&JL())state.side='A';if(hasJ)state.side='J';
  const plans=items.filter(s=>s.side[s.pick].plan).length;
  $('ver').textContent='v'+db.version;document.title='EchVent · Swing scan · '+day(db.asOf);
  $('sub').textContent=day(db.asOf)+' close · USD · '+items.length+' symbols · '+(db.archived?'Archived snapshot':'End-of-day snapshot');
@@ -226,13 +226,13 @@ function rows(){
 }
 const fields=['Ticker','Rank','Side','Score','Status','Close','1D','Daily','Weekly','Pattern','Support 1','Resistance 1','RVOL','20D vs SPY (pp)','Long','Short','Entry','Stop','TP1','TP2','TP1 (R)','TP2 (R)','Reasons to wait','Company','Exchange','Sector','Support 2','Resistance 2','Support 3','Resistance 3','ATR 14','EMA 20','EMA 50','SMA 200','RSI 14','20D turnover (USD M)','Volume','Beta 1Y','Earnings','Price check','Pattern notes','As of','Version'];
 function matrix(){
- $('tableTitle').textContent='Rankings · '+state.results.length+' stocks · '+(state.side==='A'?'Best side':dir(state.side));
+ $('tableTitle').textContent='Rankings · '+state.results.length+' stocks · '+'Multi-Edge';
  $('table').innerHTML='<table><thead><tr>'+fields.slice(0,23).map(f=>'<th>'+esc(f)+'</th>').join('')+'</tr></thead><tbody>'+rows().map(r=>'<tr>'+r.slice(0,23).map((v,i)=>'<td class="'+(i===2?dc(r[2][0]):i===6?color(parseFloat(v)):'')+'">'+(i===0?'<button data-open="'+v+'">'+v+' ↗</button>':v===''?'—':esc(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  $('table').onclick=e=>{if(e.target.dataset.open){$('matrix').close();choose(e.target.dataset.open,true)}};$('matrix').showModal()
 }
 function saveCsv(){
  let content=[fields,...rows()].map(row=>row.map(v=>{let c=String(v);if(/^[=+\-@\t\r]/.test(c)&&isNaN(+c))c="'"+c;return '"'+c.replace(/"/g,'""')+'"'}).join(',')).join('\r\n');
- const url=URL.createObjectURL(new Blob(['﻿'+content],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='EchVent-'+db.asOf+'-v'+db.version+'-'+({A:'both',L:'long',S:'short'}[state.side])+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500)
+ const url=URL.createObjectURL(new Blob(['﻿'+content],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='EchVent-'+db.asOf+'-v'+db.version+'-'+({A:'both',L:'long',S:'short',J:'multi-edge'}[state.side])+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500)
 }
 
 // ------------------------------------------------------------------ track record
