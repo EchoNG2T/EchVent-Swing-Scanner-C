@@ -24,3 +24,10 @@
 .pill-open{background:#1d3a5c;color:#9cc9ff;border-color:#3d6fa3}.pill-tp1{background:#16443a;color:#7fe6c5;border-color:#2f8a70}.pill-tp2{background:#1f5a2c;color:#b5f5a8;border-color:#4caf50}.pill-stop{background:#5a1f2a;color:#ffb0bb;border-color:#b5475a}
 #trackDlg tr.hl-open td{background:#14263a}#trackDlg tr.hl-tp1 td{background:#122e29}#trackDlg tr.hl-tp2 td{background:#163a1f}#trackDlg tr.hl-stop td{background:#33161c}
 .legend-row{display:flex;gap:8px;flex-wrap:wrap}
+html:has(dialog[open]),html:has(dialog[open]) body{overflow:hidden}
+#trackDlg[open]{display:flex;flex-direction:column;overflow:hidden;max-height:90vh}
+#trackDlg .modalhead{flex:none}
+#trackBody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#trackBody>*{flex:none}
+#trackBody .tablewrap{flex:1 1 auto;min-height:120px;max-height:none;overflow:auto;overscroll-behavior:contain}
+html{scrollbar-gutter:stable}

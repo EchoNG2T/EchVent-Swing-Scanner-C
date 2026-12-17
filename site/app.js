@@ -53,6 +53,7 @@ function wire(){
  $('query').oninput=()=>refresh(true);$('status').onchange=$('sort').onchange=()=>refresh(true);
  $('how').onclick=()=>$('method').showModal();$('allRows').onclick=matrix;$('save').onclick=saveCsv;$('trackBtn').onclick=showTrack;
  document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+ document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}));
  $('list').onclick=e=>{let el=e.target.closest('[data-t]');if(el)choose(el.dataset.t,true)};
  document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();step(e.key==='ArrowDown'?1:-1)}});
