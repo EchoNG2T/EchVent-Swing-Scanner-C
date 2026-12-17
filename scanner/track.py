@@ -62,7 +62,7 @@ def summary(records):
     done = [r for r in records if r.get("outcome") in FINAL]
     trig = [r for r in done if r["outcome"] not in ("Gap skipped", "Not triggered")]
     n = len(trig)
-    tp1 = sum(1 for r in trig if r.get("tp1"))
+    tp1 = sum(1 for r in trig if r.get("tp1Hit"))
     tp2 = sum(1 for r in trig if r["outcome"] == "TP2")
     stopped = sum(1 for r in trig if r["outcome"] == "Stopped")
     return {
