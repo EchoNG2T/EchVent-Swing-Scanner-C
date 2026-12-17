@@ -36,7 +36,11 @@ async function boot(){
  wire();render(true)
 }
 async function loadDay(d){
- db=await getJSON(d?'data/days/'+d+'.json':'data/latest.json');items=db.items;dates=db.dates;
+ if(d&&!/^\d{4}-\d{2}-\d{2}$/.test(d))d=null;
+ db=await getJSON(d?'data/days/'+d+'.json':'data/latest.json');
+ // Symbols are rendered into HTML: keep only well-formed tickers in case an upstream feed ever sends markup.
+ const okT=x=>x&&typeof x.t==='string'&&/^[A-Z0-9][A-Z0-9.\-^]{0,11}$/.test(x.t);
+ db.items=(db.items||[]).filter(okT);db.market=(db.market||[]).filter(okT);items=db.items;dates=db.dates;
  if(state.interval>dates.length)state.interval=63;
 }
 
@@ -227,7 +231,7 @@ function matrix(){
  $('table').onclick=e=>{if(e.target.dataset.open){$('matrix').close();choose(e.target.dataset.open,true)}};$('matrix').showModal()
 }
 function saveCsv(){
- let content=[fields,...rows()].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ let content=[fields,...rows()].map(row=>row.map(v=>{let c=String(v);if(/^[=+\-@\t\r]/.test(c)&&isNaN(+c))c="'"+c;return '"'+c.replace(/"/g,'""')+'"'}).join(',')).join('\r\n');
  const url=URL.createObjectURL(new Blob(['﻿'+content],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='EchVent-'+db.asOf+'-v'+db.version+'-'+({A:'both',L:'long',S:'short'}[state.side])+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500)
 }
 
