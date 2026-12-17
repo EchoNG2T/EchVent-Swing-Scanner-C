@@ -32,27 +32,27 @@ def evaluate(rec, dates, bars, max_hold):
     hit_stop = lambda b: (b[2] <= st) if k == 1 else (b[1] >= st)  # noqa: E731
     hit = lambda b, x: (b[1] >= x) if k == 1 else (b[2] <= x)  # noqa: E731
     if hit_stop(b1):
-        return {"outcome": "Stopped", "triggerDate": d1, "exitDate": d1, "r": -1.0, "tp1": False}
+        return {"outcome": "Stopped", "triggerDate": d1, "exitDate": d1, "r": -1.0, "tp1Hit": False}
     r1, r2 = (t1 - e) * k / risk, (t2 - e) * k / risk
     tp1 = False
     for j, (d, b) in enumerate(after):
         if j > 0 and hit_stop(b):
             r = 0.5 * r1 - 0.5 if tp1 else -1.0
             return {"outcome": "TP1 then stop" if tp1 else "Stopped", "triggerDate": d1, "exitDate": d,
-                    "r": round(r, 2), "tp1": tp1}
+                    "r": round(r, 2), "tp1Hit": tp1}
         if hit(b, t1):
             tp1 = True
         if hit(b, t2):
-            return {"outcome": "TP2", "triggerDate": d1, "exitDate": d, "r": round(0.5 * r1 + 0.5 * r2, 2), "tp1": True}
+            return {"outcome": "TP2", "triggerDate": d1, "exitDate": d, "r": round(0.5 * r1 + 0.5 * r2, 2), "tp1Hit": True}
         if j + 1 >= max_hold:
             m = (b[3] - e) * k / risk
             r = 0.5 * r1 + 0.5 * m if tp1 else m
             return {"outcome": "TP1 then time exit" if tp1 else "Time exit", "triggerDate": d1, "exitDate": d,
-                    "r": round(r, 2), "tp1": tp1}
+                    "r": round(r, 2), "tp1Hit": tp1}
     last = after[-1][1][3]
     m = (last - e) * k / risk
     return {"outcome": "Open · TP1 hit" if tp1 else "Open", "triggerDate": d1,
-            "r": round(0.5 * r1 + 0.5 * m if tp1 else m, 2), "tp1": tp1, "mark": round(last, 2)}
+            "r": round(0.5 * r1 + 0.5 * m if tp1 else m, 2), "tp1Hit": tp1, "mark": round(last, 2)}
 
 
 FINAL = {"Gap skipped", "Not triggered", "Stopped", "TP1 then stop", "TP2", "TP1 then time exit", "Time exit"}
