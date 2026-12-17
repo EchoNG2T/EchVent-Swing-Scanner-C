@@ -1,5 +1,7 @@
-yfinance>=0.2.60
-pandas>=2.2
-numpy>=1.26
-requests>=2.31
-pandas_market_calendars>=4.4
+# Pinned so every nightly run installs the same, audited versions.
+# Dependabot (.github/dependabot.yml) proposes updates as pull requests.
+yfinance==1.8.0
+pandas==3.1.2
+numpy==2.5.5
+requests==2.34.2
+pandas_market_calendars==5.7.2

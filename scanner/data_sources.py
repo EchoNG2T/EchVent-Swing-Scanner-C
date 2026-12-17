@@ -5,6 +5,7 @@ import csv
 import io
 import logging
 import math
+import re
 import time
 from datetime import date, datetime, timedelta
 
@@ -21,6 +22,10 @@ UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, 
 
 EXCHANGES = {"NMS": "NASDAQ", "NGM": "NASDAQ", "NCM": "NASDAQ", "NYQ": "NYSE", "ASE": "AMEX", "PCX": "NYSE Arca",
              "BTS": "CBOE"}
+
+
+# Tickers end up in the public site's HTML, so only plain symbols are accepted.
+TICKER_RE = re.compile(r"[A-Z0-9][A-Z0-9.\-^]{0,11}")
 
 
 # ---------------------------------------------------------------- universe
@@ -47,7 +52,7 @@ def screen_universe(f):
         quotes = r.get("quotes", [])
         for x in quotes:
             t = x.get("symbol")
-            if not t or x.get("quoteType") not in (None, "EQUITY"):
+            if not t or not TICKER_RE.fullmatch(t) or x.get("quoteType") not in (None, "EQUITY"):
                 continue
             out[t] = {"t": t, "name": x.get("longName") or x.get("shortName") or t,
                       "ex": EXCHANGES.get(x.get("exchange"), x.get("fullExchangeName", "")),
