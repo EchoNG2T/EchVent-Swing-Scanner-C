@@ -25,9 +25,14 @@
 #trackDlg tr.hl-open td{background:#14263a}#trackDlg tr.hl-tp1 td{background:#122e29}#trackDlg tr.hl-tp2 td{background:#163a1f}#trackDlg tr.hl-stop td{background:#33161c}
 .legend-row{display:flex;gap:8px;flex-wrap:wrap}
 html:has(dialog[open]),html:has(dialog[open]) body{overflow:hidden}
+@media(min-width:851px){
 #trackDlg[open]{display:flex;flex-direction:column;overflow:hidden;max-height:90vh}
 #trackDlg .modalhead{flex:none}
 #trackBody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 #trackBody>*{flex:none}
 #trackBody .tablewrap{flex:1 1 auto;min-height:120px;max-height:none;overflow:auto;overscroll-behavior:contain}
+}
+@media(max-width:850px){#trackDlg{overflow-y:auto}#trackBody .tablewrap{max-height:none;overflow-x:auto;overflow-y:visible}}
+dialog{overscroll-behavior:contain}
+html:has(dialog[open]) body{touch-action:none}html:has(dialog[open]) dialog{touch-action:pan-x pan-y}
 html{scrollbar-gutter:stable}
