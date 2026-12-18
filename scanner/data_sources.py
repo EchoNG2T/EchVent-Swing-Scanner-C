@@ -157,15 +157,24 @@ def _nasdaq(t, start, end, tries=2):
     return out or None
 
 
+_FAILS = {"Nasdaq": 0, "Stooq": 0}
+_MAX_FAILS = 8  # after this many errors in a row a source is treated as down for the rest of the run
+
+
 def verify(t, dates, bars, n, max_diff_pct):
     """Compare the last n Yahoo closes with Nasdaq, falling back to Stooq (Stooq often blocks cloud runners)."""
     start = date.fromisoformat(dates[-n]) - timedelta(days=3)
     end = date.fromisoformat(dates[-1]) + timedelta(days=1)
     for name, fn in (("Nasdaq", _nasdaq), ("Stooq", _stooq)):
+        if _FAILS[name] >= _MAX_FAILS:
+            continue
         try:
             other = fn(t, start, end)
+            _FAILS[name] = 0
         except Exception as e:  # noqa: BLE001
-            log.debug("%s check failed for %s: %s", name, t, e)
+            _FAILS[name] += 1
+            if _FAILS[name] == _MAX_FAILS:
+                log.warning("%s is not answering (%s); skipping it for the rest of this run", name, e)
             other = None
         if not other:
             continue
