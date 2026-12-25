@@ -5,7 +5,7 @@ Two setups, longs and the mirror image for shorts:
 - Tight-range breakout: a base of >= 3 sessions whose range is <= 5%, in a clear trend.
   Enter only on the break of the base (never inside it, never more than ~4% past it),
   stop under the base, aim for one 5-15% swing and at least 2R.
-- Edge pullback (multiple-edge trading area): at least 3 edges at the same price -
+- A.L.P.H.A. pullback (multiple-edge trading area): at least 3 edges at the same price -
   low-volume pullback, 10/20/50-day average band, prior resistance flipped to support
   (breakout level), up-trend line or broken down-trend line, and a high-volume thrust day
   just before the pullback. The stop goes under the whole support area, not on it.
@@ -99,7 +99,7 @@ def analyse(s, dates, bars_full, spy_closes, market, rules):
         parts[1] = max(0, min(12, round(6 + 0.4 * rs63 * k)))
         dist = (hi52 - c) / hi52 * 100 if k == 1 else (c - lo52) / lo52 * 100
         parts[1] += 8 if dist <= 10 else 5 if dist <= 20 else 2 if dist <= 30 else 0
-        # 3. setup: tight base breakout or Edge pullback, whichever is stronger
+        # 3. setup: tight base breakout or A.L.P.H.A. pullback, whichever is stronger
         base = tight_base(bars_full, k, J.get("base_max_width_pct", 5))
         base_pts = 0
         if base:
@@ -181,7 +181,7 @@ def analyse(s, dates, bars_full, spy_closes, market, rules):
             setup = "Tight-range breakout" if k == 1 else "Tight-range breakdown"
             parts[2] = base_pts
         elif len(edges) >= J.get("min_edges", 3):
-            setup = "Edge pullback" if k == 1 else "Edge bounce short"
+            setup = "A.L.P.H.A. pullback" if k == 1 else "A.L.P.H.A. bounce short"
             parts[2] = meta_pts
         else:
             parts[2] = max(base_pts // 2, meta_pts // 2)
