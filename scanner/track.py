@@ -59,18 +59,22 @@ FINAL = {"Gap skipped", "Not triggered", "Stopped", "TP1 then stop", "TP2", "TP1
 
 
 def summary(records):
+    """Rates use every triggered plan, open ones included, so a TP1 hit counts as soon as it happens.
+    Average R uses closed trades only, because open trades have no final result yet."""
     done = [r for r in records if r.get("outcome") in FINAL]
-    trig = [r for r in done if r["outcome"] not in ("Gap skipped", "Not triggered")]
-    n = len(trig)
+    opened = [r for r in records if str(r.get("outcome", "")).startswith("Open")]
+    closed = [r for r in done if r["outcome"] not in ("Gap skipped", "Not triggered")]
+    trig = closed + opened
+    n, nc = len(trig), len(closed)
     tp1 = sum(1 for r in trig if r.get("tp1Hit"))
     tp2 = sum(1 for r in trig if r["outcome"] == "TP2")
     stopped = sum(1 for r in trig if r["outcome"] == "Stopped")
     return {
-        "plans": len(records), "closed": len(done), "triggered": n,
-        "open": sum(1 for r in records if str(r.get("outcome", "")).startswith("Open")),
+        "plans": len(records), "closed": len(done), "triggered": n, "closedTrades": nc,
+        "open": len(opened),
         "notTriggered": sum(1 for r in done if r["outcome"] in ("Gap skipped", "Not triggered")),
         "tp1Rate": round(100 * tp1 / n, 1) if n else None,
         "tp2Rate": round(100 * tp2 / n, 1) if n else None,
         "stopRate": round(100 * stopped / n, 1) if n else None,
-        "avgR": round(sum(r["r"] for r in trig) / n, 2) if n else None,
+        "avgR": round(sum(r["r"] for r in closed) / nc, 2) if nc else None,
     }
