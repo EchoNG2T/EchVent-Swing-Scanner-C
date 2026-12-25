@@ -53,6 +53,7 @@
     }
   },
   "track": {
-    "max_hold_sessions": 20
+    "max_hold_sessions": 20,
+    "start_date": "2026-12-14"
   }
 }

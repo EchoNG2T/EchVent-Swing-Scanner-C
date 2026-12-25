@@ -127,7 +127,8 @@ def trim_snapshot(snap, keep=HIST_BARS):
 def update_track(out_dir, snap, bars_by_t, cfg, ds):
     path = os.path.join(out_dir, "track.json")
     data = load_json(path, {"records": []})
-    recs = data["records"]
+    start = cfg["track"].get("start_date", "")
+    recs = [r for r in data["records"] if r["date"] >= start]  # earlier signals are excluded on purpose
     have = {(r["date"], r["t"], r["side"], r.get("mode", "EV")) for r in recs}
     for s in snap["items"]:
         cands = [("EV", k, s["side"][k]["plan"], s["side"][k]["score"], s["nameP"]) for k in ("L", "S")]
@@ -135,7 +136,7 @@ def update_track(out_dir, snap, bars_by_t, cfg, ds):
             j = s["jlaw"]
             cands.append(("JL", j["side"], j["plan"], j["score"], j.get("setup")))
         for mode, k, p, score, patt in cands:
-            if p and (snap["asOf"], s["t"], k, mode) not in have:
+            if p and snap["asOf"] >= start and (snap["asOf"], s["t"], k, mode) not in have:
                 recs.append({"date": snap["asOf"], "t": s["t"], "side": k, "mode": mode, "score": score,
                              "pattern": patt, **{x: p[x] for x in ("entry", "stop", "tp1", "tp2", "rr1", "rr2")},
                              "outcome": "Pending"})
