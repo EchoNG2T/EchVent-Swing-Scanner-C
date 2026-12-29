@@ -36,3 +36,8 @@ html:has(dialog[open]),html:has(dialog[open]) body{overflow:hidden}
 dialog{overscroll-behavior:contain}
 html:has(dialog[open]) body{touch-action:none}html:has(dialog[open]) dialog{touch-action:pan-x pan-y}
 html{scrollbar-gutter:stable}
+.tilehead{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0c3;margin:6px 0 8px}
+.tiles.t3{grid-template-columns:repeat(3,1fr)}.tiles.t5{grid-template-columns:repeat(5,1fr)}
+.tiles small{display:block;color:#8a9bb0;font-size:12px;margin-top:4px;line-height:1.35}
+#trackBody details{margin:0 0 14px}#trackBody summary{cursor:pointer}
+@media(max-width:850px){.tiles.t3,.tiles.t5{grid-template-columns:repeat(2,1fr)}}
