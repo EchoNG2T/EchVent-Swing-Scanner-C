@@ -9,7 +9,7 @@ Two setups, longs and the mirror image for shorts:
   low-volume pullback, 10/20/50-day average band, prior resistance flipped to support
   (breakout level), up-trend line or broken down-trend line, and a high-volume thrust day
   just before the pullback. The stop goes under the whole support area, not on it.
-Exits: sell into strength at the next resistance (TP1), 3R (TP2), trail the rest under the 10/20-day average.
+Exits: sell half into strength at the next resistance (TP1), move the stop on the rest to TP1, sell it at 3R (TP2).
 """
 from __future__ import annotations
 
@@ -227,9 +227,9 @@ def analyse(s, dates, bars_full, spy_closes, market, rules):
                 tp1, m1 = ahead[0], "Next resistance" if k == 1 else "Next support"
             else:
                 tp1, m1 = entry + k * 2 * risk, "2R swing target"
-            tp2, m2 = entry + k * 3 * risk, "3R · then trail under 10-day"
+            tp2, m2 = entry + k * 3 * risk, "3R · stop moves to TP1 after TP1"
             if (tp2 - tp1) * k <= 0:
-                tp2, m2 = tp1 + k * risk, "TP1 + 1R · then trail under 10-day"
+                tp2, m2 = tp1 + k * risk, "TP1 + 1R · stop moves to TP1 after TP1"
             rr1 = (tp1 - entry) * k / risk
             parts[5] = 20 if rr1 >= 2 else 12 if rr1 >= 1.5 else 6 if rr1 >= 1 else 0
             if risk_pct > max_risk:

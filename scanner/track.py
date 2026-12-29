@@ -4,8 +4,8 @@ Rules (conservative, no intraday data):
 - A plan is valid only for the next session. A gap open through the trigger is skipped.
 - If the trigger and the stop both trade that session, the plan counts as stopped.
 - After the trigger, if the stop and a target trade on the same bar, the stop is assumed first.
-- R assumes half the position exits at TP1 and half at TP2. After TP1 the other half keeps
-  the original stop. Trades still open after max_hold sessions are closed at that close.
+- R assumes half the position exits at TP1 and half at TP2. After TP1 the stop on the other half
+  moves to TP1 (from the next session; a gap through it fills at the open). Trades still open after max_hold sessions are closed at that close.
 """
 from __future__ import annotations
 
@@ -36,14 +36,19 @@ def evaluate(rec, dates, bars, max_hold):
     r1, r2 = (t1 - e) * k / risk, (t2 - e) * k / risk
     tp1 = False
     for j, (d, b) in enumerate(after):
-        if j > 0 and hit_stop(b):
-            r = 0.5 * r1 - 0.5 if tp1 else -1.0
-            return {"outcome": "TP1 then stop" if tp1 else "Stopped", "triggerDate": d1, "exitDate": d,
-                    "r": round(r, 2), "tp1Hit": tp1}
-        if hit(b, t1):
-            tp1 = True
+        if tp1:
+            # after TP1 the stop on the second half moves to TP1; a gap through it fills at the open
+            if (k == 1 and b[2] <= t1) or (k == -1 and b[1] >= t1):
+                fill = min(b[0], t1) if k == 1 else max(b[0], t1)
+                r = 0.5 * r1 + 0.5 * (fill - e) * k / risk
+                return {"outcome": "TP1 then stop at TP1", "triggerDate": d1, "exitDate": d,
+                        "r": round(r, 2), "tp1Hit": True}
+        elif j > 0 and hit_stop(b):
+            return {"outcome": "Stopped", "triggerDate": d1, "exitDate": d, "r": -1.0, "tp1Hit": False}
         if hit(b, t2):
             return {"outcome": "TP2", "triggerDate": d1, "exitDate": d, "r": round(0.5 * r1 + 0.5 * r2, 2), "tp1Hit": True}
+        if not tp1 and hit(b, t1):
+            tp1 = True  # the moved stop applies from the next session: one daily bar cannot show the order
         if j + 1 >= max_hold:
             m = (b[3] - e) * k / risk
             r = 0.5 * r1 + 0.5 * m if tp1 else m
@@ -55,7 +60,9 @@ def evaluate(rec, dates, bars, max_hold):
             "r": round(0.5 * r1 + 0.5 * m if tp1 else m, 2), "tp1Hit": tp1, "mark": round(last, 2)}
 
 
-FINAL = {"Gap skipped", "Not triggered", "Stopped", "TP1 then stop", "TP2", "TP1 then time exit", "Time exit"}
+SCORING = 2  # 2: stop on the second half moves to TP1 once TP1 is hit
+
+FINAL = {"Gap skipped", "Not triggered", "Stopped", "TP1 then stop", "TP1 then stop at TP1", "TP2", "TP1 then time exit", "Time exit"}
 
 
 def summary(records):

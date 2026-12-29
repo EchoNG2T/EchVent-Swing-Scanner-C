@@ -140,6 +140,10 @@ def update_track(out_dir, snap, bars_by_t, cfg, ds):
                 recs.append({"date": snap["asOf"], "t": s["t"], "side": k, "mode": mode, "score": score,
                              "pattern": patt, **{x: p[x] for x in ("entry", "stop", "tp1", "tp2", "rr1", "rr2")},
                              "outcome": "Pending"})
+    if data.get("scoring", 1) < track.SCORING:  # exit rule changed: rescore every triggered plan
+        for r in recs:
+            if r.get("outcome") not in ("Gap skipped", "Not triggered", "Pending"):
+                r["outcome"] = "Pending"
     pending = [r for r in recs if r.get("outcome") not in track.FINAL]
     need = sorted({r["t"] for r in pending if r["t"] not in bars_by_t})
     if need:
@@ -149,7 +153,7 @@ def update_track(out_dir, snap, bars_by_t, cfg, ds):
             dates, bars = bars_by_t[r["t"]]
             r.update(track.evaluate(r, dates, bars, cfg["track"]["max_hold_sessions"]))
     recs.sort(key=lambda r: (r["date"], r["t"]), reverse=True)
-    data = {"updated": snap["asOf"], "summary": track.summary(recs),
+    data = {"updated": snap["asOf"], "scoring": track.SCORING, "summary": track.summary(recs),
             "byMode": {m: track.summary([r for r in recs if r.get("mode", "EV") == m]) for m in ("EV", "JL")},
             "records": recs}
     dump(path, data)
