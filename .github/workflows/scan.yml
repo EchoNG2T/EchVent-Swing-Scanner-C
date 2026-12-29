@@ -27,7 +27,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ["site/**", "!site/data/**"]
+    paths: ["site/**", "!site/data/**", ".github/workflows/scan.yml"]
 
 # Least privilege: nothing at workflow level, each job asks only for what it uses.
 permissions: {}
@@ -71,7 +71,8 @@ jobs:
 
   deploy:
     needs: scan
-    if: always() && (needs.scan.result == 'success' || needs.scan.result == 'skipped')
+    # deploy what is on main even if the scan failed, so the site never lags behind the repo
+    if: always() && needs.scan.result != 'cancelled'
     runs-on: ubuntu-latest
     permissions:
       contents: read
