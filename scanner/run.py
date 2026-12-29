@@ -187,6 +187,11 @@ def main():
         log.info("less than 1h after the close for %s; latest completed session is the prior one", as_of)
         spy_dates, spy_bars = spy_dates[:-1], spy_bars[:-1]
         as_of = spy_dates[-1]
+    published = load_json(os.path.join(out, "index.json"), {}).get("latest", "")
+    if published and as_of < published:
+        # Yahoo sometimes serves a stale series for a while; never replace a newer published day with an older one
+        log.error("data source returned %s but %s is already published; aborting", as_of, published)
+        return 1
     if os.path.exists(os.path.join(out, "days", as_of + ".json")) and not args.force:
         log.info("%s already published; nothing to do", as_of)
         return 0
