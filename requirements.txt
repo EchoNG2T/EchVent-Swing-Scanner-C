@@ -1,6 +1,6 @@
 # Pinned so every nightly run installs the same, audited versions.
 # Dependabot (.github/dependabot.yml) proposes updates as pull requests.
-yfinance==1.8.0
+yfinance==1.9.0
 pandas==3.1.2
 numpy==2.5.5
 requests==2.34.2
